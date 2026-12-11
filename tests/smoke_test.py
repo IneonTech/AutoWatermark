@@ -116,6 +116,19 @@ def main() -> None:
         assert size[0] - x - card_w == round(size[0] * 0.1), (size, x, card_w)
         assert size[1] - y - card_h == round(size[1] * 0.1), (size, y, card_h)
 
+    # 自动缩放与固定尺寸
+    loaded.auto_size = True
+    full_w, _ = rendering.card_target_size(loaded, folder, (1600, 1200))
+    half_w, _ = rendering.card_target_size(loaded, folder, (800, 600))
+    assert full_w == round(half_w * 2), (full_w, half_w)
+    loaded.auto_size = False
+    loaded.fixed_width = 300
+    for size in ((1600, 1200), (800, 600)):
+        fixed_w, _ = rendering.card_target_size(loaded, folder, size)
+        assert fixed_w == 300, (size, fixed_w)
+    loaded.auto_size = True
+    loaded.fixed_width = 0
+
     with Image.open(photo) as orig:
         orig_rgba = orig.convert("RGBA")
     box = (780, 820, 1600, 1200)

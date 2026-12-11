@@ -348,6 +348,9 @@ class TemplatePage(QWidget):
         self.btn_reset_anchor.clicked.connect(self._reset_anchor)
         self.photo_preview.position_changed.connect(self._on_preview_position_changed)
         self.photo_preview.scale_changed.connect(self._on_preview_scale_changed)
+        self.photo_preview.size_mode_changed.connect(
+            self._on_preview_size_mode_changed
+        )
         self.font_file_btn.clicked.connect(self._choose_font_file)
         self.size_spin.valueChanged.connect(self._apply_field)
         self.bold_check.toggled.connect(self._apply_field)
@@ -664,6 +667,7 @@ class TemplatePage(QWidget):
         self.default_remark_edit.setText(t.default_remark)
         self._loading = False
         self._update_position_widgets()
+        self._update_size_mode(t.auto_size)
 
     def _update_position_widgets(self) -> None:
         free = self.template is not None and self.template.position_mode == "free"
@@ -700,6 +704,22 @@ class TemplatePage(QWidget):
         self.scale_spin.setValue(scale)
         self._loading = False
         self._status(f"相对宽度：{scale:.2f} × 图片宽")
+
+    def _update_size_mode(self, auto: bool) -> None:
+        self.scale_spin.setEnabled(auto)
+        self.scale_spin.setToolTip(
+            "自动缩放开启时，按相对宽度适配每张图片"
+            if auto
+            else "自动缩放已关闭，使用照片预览中的固定像素宽度"
+        )
+
+    def _on_preview_size_mode_changed(self, auto: bool) -> None:
+        self._update_size_mode(auto)
+        self._status(
+            "水印大小：按图片自动缩放"
+            if auto
+            else "水印大小：固定为当前像素尺寸"
+        )
 
     def _reset_anchor(self) -> None:
         if self.template is None:

@@ -280,18 +280,34 @@ def main() -> None:
     assert preview._card_box.x() < old_box_x
     assert page.template.position_mode == "anchor"
 
-    # 新建模板：自定义颜色/尺寸生成底版
+    # 自动缩放开关：关闭后使用固定像素宽度
+    assert preview.auto_size_check.isChecked()
+    assert page.scale_spin.isEnabled()
+    preview.auto_size_check.setChecked(False)
+    app.processEvents()
+    assert not page.template.auto_size
+    assert page.template.fixed_width > 0
+    assert not page.scale_spin.isEnabled()
+    preview.auto_size_check.setChecked(True)
+    app.processEvents()
+    assert page.template.auto_size
+    assert page.scale_spin.isEnabled()
+
+    # 新建模板：自定义颜色/尺寸/透明度生成底版
     new_dialog = NewTemplateDialog("纯色底版")
     new_dialog.custom_check.setChecked(True)
     assert new_dialog.custom_mode
     assert not new_dialog._custom_container.isHidden()
     assert new_dialog._file_container.isHidden()
-    new_dialog.color = QColor(18, 52, 86, 128)
+    new_dialog.color = QColor(18, 52, 86, 255)
+    new_dialog.opacity_slider.setValue(50)
+    assert new_dialog.color.alpha() in (127, 128)
+    assert "50% 透明" in new_dialog.opacity_value.text()
     new_dialog.width_spin.setValue(800)
     new_dialog.height_spin.setValue(320)
     custom_image = new_dialog.make_card_image()
     assert custom_image.size == (800, 320)
-    assert custom_image.getpixel((400, 160))[3] == 128
+    assert custom_image.getpixel((400, 160))[3] == new_dialog.color.alpha()
     assert custom_image.getpixel((0, 0))[3] == 0
     custom_store = store.Store(work / "custom_templates")
     custom_template, custom_folder = custom_store.create_image(

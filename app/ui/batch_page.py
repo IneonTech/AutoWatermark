@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 from .. import models, rendering, timeparse
 from ..settings import AppSettings
 from ..store import Store
+from .template_info_dialog import TemplateInfoDialog
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
 
@@ -227,12 +228,12 @@ class BatchPage(QWidget):
         self.template_combo.setFocusPolicy(Qt.StrongFocus)
         self.btn_edit_templates = QPushButton("模板编辑器…")
         self.btn_edit_templates.setToolTip("打开水印模板编辑窗口")
+        self.btn_template_info = QPushButton("模板信息")
+        self.btn_template_info.setToolTip("查看当前模板的时间格式、水印信息和位置")
         tpl_row.addWidget(self.template_combo, 1)
         tpl_row.addWidget(self.btn_edit_templates)
+        tpl_row.addWidget(self.btn_template_info)
         tg.addLayout(tpl_row)
-        self.fmt_label = QLabel("时间格式：-")
-        self.fmt_label.setStyleSheet("color: #666;")
-        tg.addWidget(self.fmt_label)
         lv.addWidget(tpl_group)
 
         # 3. 时间
@@ -387,12 +388,12 @@ class BatchPage(QWidget):
         self.btn_import.clicked.connect(self._import_times)
         self.btn_start.clicked.connect(self._start)
         self.btn_edit_templates.clicked.connect(self.edit_templates_requested.emit)
+        self.btn_template_info.clicked.connect(self._show_template_info)
         self.mode_all.toggled.connect(self._on_mode_changed)
         self.mode_sub.toggled.connect(self._on_mode_changed)
         self.interval_start_date.dateChanged.connect(self._update_interval_total)
         self.interval_end_date.dateChanged.connect(self._update_interval_total)
         self.interval_per_day.valueChanged.connect(self._update_interval_total)
-        self.template_combo.currentIndexChanged.connect(self._apply_template_defaults)
 
     # ---------- 模板 ----------
 
@@ -405,18 +406,18 @@ class BatchPage(QWidget):
         if current in names:
             self.template_combo.setCurrentText(current)
         self.template_combo.blockSignals(False)
-        self._apply_template_defaults()
 
-    def _apply_template_defaults(self, *_args) -> None:
+    def _show_template_info(self) -> None:
         name = self.template_combo.currentText().strip()
         if not name:
-            self.fmt_label.setText("时间格式：-")
+            QMessageBox.information(self, "还没有模板", "请先新建一个水印模板。")
             return
         try:
-            template, _folder = self.store.load(name)
-        except Exception:  # noqa: BLE001
+            template, folder = self.store.load(name)
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.critical(self, "加载模板失败", str(exc))
             return
-        self.fmt_label.setText(f"时间格式：{template.time_format}")
+        TemplateInfoDialog(template, folder, self).exec()
 
     def _selected_template(self) -> tuple[models.Template | None, Path | None]:
         name = self.template_combo.currentText().strip()

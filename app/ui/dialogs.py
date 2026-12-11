@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QSlider,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -45,9 +46,9 @@ class NewTemplateDialog(QDialog):
     def __init__(self, default_name: str, parent=None):
         super().__init__(parent)
         self.setWindowTitle("新建水印模板")
-        self.resize(560, 300)
+        self.resize(560, 330)
         self.png_path = ""
-        self.color = QColor(30, 58, 95, 190)
+        self.color = QColor(30, 58, 95, 191)
         self._file_container: QWidget | None = None
         self._custom_container: QWidget | None = None
 
@@ -76,8 +77,11 @@ class NewTemplateDialog(QDialog):
         layout.addWidget(self._file_container)
 
         self._custom_container = QWidget()
-        custom_row = QHBoxLayout(self._custom_container)
-        custom_row.setContentsMargins(0, 0, 0, 0)
+        custom_layout = QVBoxLayout(self._custom_container)
+        custom_layout.setContentsMargins(0, 0, 0, 0)
+        custom_layout.setSpacing(8)
+
+        custom_row = QHBoxLayout()
         custom_row.addWidget(QLabel("底版颜色"))
         self.color_btn = QPushButton()
         self.color_btn.setFixedWidth(110)
@@ -96,7 +100,23 @@ class NewTemplateDialog(QDialog):
         custom_row.addWidget(self.height_spin)
         custom_row.addWidget(QLabel("px"))
         custom_row.addStretch(1)
+        custom_layout.addLayout(custom_row)
+
+        opacity_row = QHBoxLayout()
+        opacity_row.addWidget(QLabel("透明度"))
+        self.opacity_slider = QSlider(Qt.Horizontal)
+        self.opacity_slider.setRange(0, 100)
+        self.opacity_slider.setValue(25)
+        self.opacity_slider.setMinimumWidth(220)
+        self.opacity_slider.setToolTip("0% 为完全不透明，100% 为完全透明")
+        opacity_row.addWidget(self.opacity_slider, 1)
+        self.opacity_value = QLabel("25% 透明")
+        self.opacity_value.setMinimumWidth(70)
+        opacity_row.addWidget(self.opacity_value)
+        custom_layout.addLayout(opacity_row)
         layout.addWidget(self._custom_container)
+
+        self.opacity_slider.valueChanged.connect(self._on_opacity_changed)
 
         tip = QLabel(
             "提示：卡片会按「模板设置」里的相对宽度缩放到照片上，"
@@ -148,7 +168,18 @@ class NewTemplateDialog(QDialog):
         )
         if color.isValid():
             self.color = color
+            value = round((1 - color.alpha() / 255) * 100)
+            self.opacity_slider.blockSignals(True)
+            self.opacity_slider.setValue(value)
+            self.opacity_slider.blockSignals(False)
+            self.opacity_value.setText(f"{value}% 透明")
             self._update_color_button()
+
+    def _on_opacity_changed(self, value: int) -> None:
+        alpha = round(255 * (1 - value / 100))
+        self.color.setAlpha(alpha)
+        self.opacity_value.setText(f"{value}% 透明")
+        self._update_color_button()
 
     def _update_color_button(self) -> None:
         color = self.color
@@ -184,7 +215,7 @@ class NewTemplateDialog(QDialog):
         if self.custom_mode:
             if self.color.alpha() <= 0:
                 QMessageBox.warning(
-                    self, "颜色无效", "底版颜色透明度不能为 0。"
+                    self, "颜色无效", "透明度不能为 100%（底版会完全不可见）。"
                 )
                 return
             self.accept()

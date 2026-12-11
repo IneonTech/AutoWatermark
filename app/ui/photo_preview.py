@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from PIL import Image, ImageDraw, ImageOps
 from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
+    QCheckBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -118,6 +120,7 @@ class PhotoPreview(QWidget):
 
     position_changed = Signal()
     scale_changed = Signal(float)
+    size_mode_changed = Signal(bool)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -126,6 +129,7 @@ class PhotoPreview(QWidget):
         self.tpl_dir: Path | None = None
         self._source: Image.Image | None = None
         self._source_name = "示例照片（自动生成）"
+        self._original_size: tuple[int, int] | None = None
         self._photo_size: tuple[int, int] | None = None
         self._card_box: QRectF | None = None
         self._dragging = False
@@ -141,7 +145,7 @@ class PhotoPreview(QWidget):
         bar = QHBoxLayout()
         self.btn_choose = QPushButton("选择照片…")
         self.btn_sample = QPushButton("使用示例照片")
-        self.drag_hint = QLabel("拖动水印移动；拖四角调大小；方向键微调")
+        self.drag_hint = QLabel("拖动移动 · 四角缩放 · 方向键微调")
         self.drag_hint.setToolTip("方向键每次 1px，Shift + 方向键每次 10px")
         self.drag_hint.setStyleSheet("color: #005fb8;")
         self.info = QLabel("")
@@ -168,6 +172,13 @@ class PhotoPreview(QWidget):
             btn.clicked.connect(lambda _=False, x=dx, y=dy: self.nudge(x, y))
             nudge_bar.addWidget(btn)
         nudge_bar.addStretch(1)
+        self.auto_size_check = QCheckBox("按图片大小自动缩放水印")
+        self.auto_size_check.setToolTip(
+            "勾选：水印宽度按每张图片宽度等比缩放；"
+            "取消：使用照片预览中当前水印的固定像素大小"
+        )
+        self.auto_size_check.toggled.connect(self._on_auto_size_toggled)
+        nudge_bar.addWidget(self.auto_size_check)
         layout.addLayout(nudge_bar)
 
         self.label = ScaledImageLabel("请先新建模板")
@@ -209,9 +220,17 @@ class PhotoPreview(QWidget):
             self._dragging = False
             self._resizing = False
             self._resize_corner = None
+            self.auto_size_check.blockSignals(True)
+            self.auto_size_check.setChecked(True)
+            self.auto_size_check.blockSignals(False)
             self.label.clear_source()
             self.label.setText("请先新建模板")
             return
+        if not template.auto_size and template.fixed_width <= 0:
+            template.fixed_width = max(40, round(1200 * template.scale_ratio))
+        self.auto_size_check.blockSignals(True)
+        self.auto_size_check.setChecked(template.auto_size)
+        self.auto_size_check.blockSignals(False)
         self.schedule()
 
     def clear(self) -> None:
@@ -225,6 +244,24 @@ class PhotoPreview(QWidget):
         if self.template is not None:
             self._timer.stop()
             self._render()
+
+    def _effective_template(self, preview_width: int):
+        """固定尺寸模式下，把输出分辨率宽度换算成预览缩略图宽度。"""
+        if (
+            self.template is None
+            or self.template.auto_size
+            or not self._original_size
+            or preview_width <= 0
+        ):
+            return self.template
+        factor = preview_width / max(1, self._original_size[0])
+        if abs(factor - 1.0) < 1e-6:
+            return self.template
+        effective = copy.copy(self.template)
+        effective.fixed_width = max(
+            1, round(self.template.fixed_width * factor)
+        )
+        return effective
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
@@ -249,6 +286,7 @@ class PhotoPreview(QWidget):
             self.label.clear_source()
             self.label.setText(f"无法打开照片：{exc}")
             return
+        self._original_size = photo.size
         photo.thumbnail((1200, 1200), Image.Resampling.LANCZOS)
         self._source = photo
         self._card_cache = None
@@ -258,6 +296,7 @@ class PhotoPreview(QWidget):
 
     def use_sample(self) -> None:
         self._source = None
+        self._original_size = None
         self._card_cache = None
         self._card_cache_key = None
         self._source_name = "示例照片（自动生成）"
@@ -324,9 +363,10 @@ class PhotoPreview(QWidget):
         if photo.mode != "RGBA":
             photo = photo.convert("RGBA")
         values = rendering.preview_values(self.template)
+        effective_template = self._effective_template(photo.width) or self.template
         try:
             target_w, _ = rendering.card_target_size(
-                self.template, self.tpl_dir, photo.size
+                effective_template, self.tpl_dir, photo.size
             )
             # 位置/锚点变化不影响卡片内容，缓存键里排除它们，拖动时复用渲染结果
             signature = self.template.to_dict()
@@ -349,11 +389,13 @@ class PhotoPreview(QWidget):
             )
             if self._card_cache is None or self._card_cache_key != cache_key:
                 self._card_cache = rendering.render_card(
-                    self.template, self.tpl_dir, values, target_w
+                    effective_template, self.tpl_dir, values, target_w
                 )
                 self._card_cache_key = cache_key
             card = self._card_cache
-            pos = rendering.card_position(self.template, photo.size, card.size)
+            pos = rendering.card_position(
+                effective_template, photo.size, card.size
+            )
             card_w, card_h = card.size
             out = photo.copy()
             out.alpha_composite(card, pos)
@@ -390,7 +432,10 @@ class PhotoPreview(QWidget):
         painter.end()
 
         self.label.set_source(pix)
-        self.info.setText(f"{self._source_name} · {photo.width}×{photo.height}")
+        self.info.setText(
+            f"{photo.width}×{photo.height} · 水印 {card_w}×{card_h}"
+        )
+        self.info.setToolTip(self._source_name)
 
     # ---------- 拖动水印 ----------
 
@@ -518,12 +563,32 @@ class PhotoPreview(QWidget):
             new_box = QRectF(ax - width, ay, width, height)
 
         self._card_box = new_box
-        self.template.scale_ratio = min(max(width / pw, 0.05), 1.0)
+        if self.template.auto_size:
+            self.template.scale_ratio = min(max(width / pw, 0.05), 1.0)
+            self.scale_changed.emit(self.template.scale_ratio)
+        else:
+            factor = 1.0
+            if self._original_size and self._photo_size:
+                factor = self._original_size[0] / max(1, self._photo_size[0])
+            self.template.fixed_width = max(1, int(round(width * factor)))
         self.template.position_mode = "free"
         self.template.pos_x = new_box.x() / pw
         self.template.pos_y = new_box.y() / ph
-        self.scale_changed.emit(self.template.scale_ratio)
         self._drag_timer.start()
+
+    def _on_auto_size_toggled(self, checked: bool) -> None:
+        if self.template is None:
+            return
+        if not checked and self._card_box is not None:
+            factor = 1.0
+            if self._original_size and self._photo_size:
+                factor = self._original_size[0] / max(1, self._photo_size[0])
+            self.template.fixed_width = max(
+                40, int(round(self._card_box.width() * factor))
+            )
+        self.template.auto_size = checked
+        self.size_mode_changed.emit(checked)
+        self.render_now()
 
     def move_by_pixels(self, dx: float, dy: float) -> None:
         """方向键微调：按照片像素移动，并重新锁定到最近的锚点。"""

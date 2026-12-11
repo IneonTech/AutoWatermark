@@ -35,6 +35,7 @@ from app.ui.main_window import MainWindow  # noqa: E402
 from app.ui.settings_dialog import SettingsDialog  # noqa: E402
 from app.ui.style import apply_theme  # noqa: E402
 from app.ui.template_dialog import TemplateEditorDialog  # noqa: E402
+from app.ui.template_info_dialog import TemplateInfoDialog  # noqa: E402
 from app.version import WINDOW_TITLE  # noqa: E402
 
 
@@ -102,10 +103,17 @@ def main() -> None:
     assert window.batch_page.template_combo.count() == 1
     assert window.batch_page.mode_label.text().startswith("当前线程：")
     assert window.batch_page.mode_title.text() == "模式："
+    assert window.batch_page.btn_template_info.text() == "模板信息"
     assert [a.text() for a in window.menuBar().actions()][:2] == [
         "菜单",
         "模板编辑器",
     ]
+    info_template, info_folder = s.load("示例模板")
+    info_dialog = TemplateInfoDialog(info_template, info_folder, window)
+    assert info_dialog.time_format_value.text() == info_template.time_format
+    assert info_dialog.anchor_value.text() == "右下角"
+    assert "1200 × 500" in info_dialog.card_size_value.text()
+    info_dialog.close()
     window.grab().save(str(OUT / "ui_batch.png"))  # 首页：批量处理
 
     # 模板编辑窗口
@@ -322,6 +330,9 @@ def main() -> None:
     assert "项目地址" in about.project_link.text()
     assert "https://github.com/IneonTech/AutoWatermark" in about.project_link.text()
     assert about.project_link.openExternalLinks()
+    assert about.update_button.text() == "检测更新"
+    assert AboutDialog._version_tuple("v1.0.1") > AboutDialog._version_tuple("1.0.0")
+    assert AboutDialog._version_tuple("1.0.0") == AboutDialog._version_tuple("v1.0.0")
     about.close()
 
     assert len(page.template.fields) == 4

@@ -189,7 +189,13 @@ def card_target_size(
         card_w, card_h = im.size
     pw, ph = photo_size
     ratio = min(max(template.scale_ratio, 0.01), 1.0)
-    target_w = max(1, round(pw * ratio))
+    if template.auto_size:
+        target_w = max(1, round(pw * ratio))
+    elif template.fixed_width > 0:
+        target_w = min(max(1, int(template.fixed_width)), max(1, pw))
+    else:
+        # 旧模板/异常数据：固定尺寸缺失时退回按宽度比例，避免突然出现设计尺寸大图
+        target_w = max(1, round(pw * ratio))
     # 卡片太高时按高度上限缩小，避免溢出照片
     if target_w * card_h / max(1, card_w) > ph * 0.96:
         target_w = max(1, round(ph * 0.96 * card_w / max(1, card_h)))

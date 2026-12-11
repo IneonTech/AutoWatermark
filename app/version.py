@@ -5,7 +5,7 @@ from pathlib import Path
 from .paths import APP_DIR, RESOURCE_DIR
 
 APP_NAME = "AutoWatermark"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 WINDOW_TITLE = f"{APP_NAME} v{VERSION}"
 
 ROOT_DIR = APP_DIR

@@ -98,6 +98,8 @@ class Template:
     fields: list[Field] = dc_field(default_factory=list)
     guide_x: list[float] = dc_field(default_factory=list)
     guide_y: list[float] = dc_field(default_factory=list)
+    auto_size: bool = True
+    fixed_width: int = 0
 
     def to_dict(self) -> dict:
         return {
@@ -116,6 +118,8 @@ class Template:
             "fields": [f.to_dict() for f in self.fields],
             "guide_x": [round(float(v), 2) for v in self.guide_x],
             "guide_y": [round(float(v), 2) for v in self.guide_y],
+            "auto_size": bool(self.auto_size),
+            "fixed_width": int(self.fixed_width or 0),
         }
 
     @classmethod
@@ -133,6 +137,11 @@ class Template:
                 attr,
                 [float(v) for v in values if isinstance(v, (int, float))],
             )
+        tpl.auto_size = bool(data.get("auto_size", True))
+        try:
+            tpl.fixed_width = max(0, int(data.get("fixed_width", 0) or 0))
+        except (TypeError, ValueError):
+            tpl.fixed_width = 0
         return tpl
 
     def field_by_id(self, field_id: str) -> Field | None:
