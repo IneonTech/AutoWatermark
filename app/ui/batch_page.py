@@ -268,6 +268,9 @@ class BatchPage(QWidget):
             "以及只写月日的 01.01（年份用本机当前年份）等写法"
         )
         text_layout.addWidget(self.time_edit)
+        self.time_line_count_label = QLabel("当前输入：0 行")
+        self.time_line_count_label.setStyleSheet("color: #666;")
+        text_layout.addWidget(self.time_line_count_label)
         self.time_tabs.addTab(page_text, "")
 
         page_interval = QWidget()
@@ -391,6 +394,7 @@ class BatchPage(QWidget):
         self.btn_template_info.clicked.connect(self._show_template_info)
         self.mode_all.toggled.connect(self._on_mode_changed)
         self.mode_sub.toggled.connect(self._on_mode_changed)
+        self.time_edit.textChanged.connect(self._update_time_line_count)
         self.interval_start_date.dateChanged.connect(self._update_interval_total)
         self.interval_end_date.dateChanged.connect(self._update_interval_total)
         self.interval_per_day.valueChanged.connect(self._update_interval_total)
@@ -582,6 +586,9 @@ class BatchPage(QWidget):
     def _time_lines(self) -> list[str]:
         return [line.strip() for line in self.time_edit.toPlainText().splitlines() if line.strip()]
 
+    def _update_time_line_count(self) -> None:
+        self.time_line_count_label.setText(f"当前输入：{len(self._time_lines())} 行")
+
     # ---------- 执行 ----------
 
     def _start(self) -> None:
@@ -699,8 +706,14 @@ class BatchPage(QWidget):
             source_mode = "时间区间"
         else:
             source_mode = "时间列表"
+        size_mode = (
+            "自动按图片面积缩放"
+            if template.auto_size
+            else f"固定尺寸 {template.fixed_width}px"
+        )
         self.log.appendPlainText(
-            f"模板：{template.name}，共 {count} 张，{source_mode}，{thread_mode}"
+            f"模板：{template.name}，共 {count} 张，{source_mode}，"
+            f"{thread_mode}，水印{size_mode}"
         )
         if out_dir:
             self.log.appendPlainText(f"输出目录：{out_dir}")

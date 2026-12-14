@@ -280,9 +280,10 @@ def main() -> None:
     assert preview._card_box.x() < old_box_x
     assert page.template.position_mode == "anchor"
 
-    # 自动缩放开关：关闭后使用固定像素宽度
+    # 自动缩放开关：关闭后使用固定像素宽度；重新开启时以当前预览大小为基准
     assert preview.auto_size_check.isChecked()
     assert page.scale_spin.isEnabled()
+    auto_width = preview._card_box.width()
     preview.auto_size_check.setChecked(False)
     app.processEvents()
     assert not page.template.auto_size
@@ -292,6 +293,11 @@ def main() -> None:
     app.processEvents()
     assert page.template.auto_size
     assert page.scale_spin.isEnabled()
+    assert abs(
+        page.template.scale_ratio
+        - auto_width / preview._photo_size[0]
+    ) < 0.02
+    assert abs(preview._card_box.width() - auto_width) < 3
 
     # 新建模板：自定义颜色/尺寸/透明度生成底版
     new_dialog = NewTemplateDialog("纯色底版")

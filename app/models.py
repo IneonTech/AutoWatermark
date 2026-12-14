@@ -32,6 +32,7 @@ TIME_FORMAT_PRESETS = [
     "%Y-%m-%d %H:%M:%S",
     "%Y-%m-%d %H:%M",
     "%Y-%m-%d",
+    "%Y.%m.%d",
     "%m月%d日 %H:%M",
 ]
 
@@ -100,6 +101,7 @@ class Template:
     guide_y: list[float] = dc_field(default_factory=list)
     auto_size: bool = True
     fixed_width: int = 0
+    reference_aspect: float = 4.0 / 3.0
 
     def to_dict(self) -> dict:
         return {
@@ -120,6 +122,7 @@ class Template:
             "guide_y": [round(float(v), 2) for v in self.guide_y],
             "auto_size": bool(self.auto_size),
             "fixed_width": int(self.fixed_width or 0),
+            "reference_aspect": round(float(self.reference_aspect or 4 / 3), 6),
         }
 
     @classmethod
@@ -142,6 +145,11 @@ class Template:
             tpl.fixed_width = max(0, int(data.get("fixed_width", 0) or 0))
         except (TypeError, ValueError):
             tpl.fixed_width = 0
+        try:
+            aspect = float(data.get("reference_aspect", 4 / 3) or 4 / 3)
+        except (TypeError, ValueError):
+            aspect = 4 / 3
+        tpl.reference_aspect = aspect if aspect > 0 else 4 / 3
         return tpl
 
     def field_by_id(self, field_id: str) -> Field | None:

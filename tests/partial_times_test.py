@@ -54,6 +54,7 @@ def main() -> None:
     page.dir_edit.setText(str(src))
     page._refresh_source()
     page.time_edit.setPlainText("2026-01-01\n2026-01-02")
+    assert page.time_line_count_label.text() == "当前输入：2 行"
 
     result: dict = {}
 

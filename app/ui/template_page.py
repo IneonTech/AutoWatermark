@@ -715,11 +715,13 @@ class TemplatePage(QWidget):
 
     def _on_preview_size_mode_changed(self, auto: bool) -> None:
         self._update_size_mode(auto)
-        self._status(
-            "水印大小：按图片自动缩放"
-            if auto
-            else "水印大小：固定为当前像素尺寸"
-        )
+        if auto and self.template is not None:
+            self._status(
+                "水印大小：按图片面积自动缩放"
+                f"（示例图 {self.template.scale_ratio * 100:.1f}% 图片宽）"
+            )
+        else:
+            self._status("水印大小：固定为当前像素尺寸")
 
     def _reset_anchor(self) -> None:
         if self.template is None:

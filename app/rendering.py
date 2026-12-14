@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from pathlib import Path
 
@@ -190,7 +191,10 @@ def card_target_size(
     pw, ph = photo_size
     ratio = min(max(template.scale_ratio, 0.01), 1.0)
     if template.auto_size:
-        target_w = max(1, round(pw * ratio))
+        # 按图片面积等比缩放：水印面积 / 图片面积 保持恒定。
+        # reference_aspect 是示例图片的 宽/高，用来保证示例图处仍满足相对宽度。
+        ref_aspect = template.reference_aspect or (4.0 / 3.0)
+        target_w = max(1, round(ratio * math.sqrt(pw * ph * ref_aspect)))
     elif template.fixed_width > 0:
         target_w = min(max(1, int(template.fixed_width)), max(1, pw))
     else:

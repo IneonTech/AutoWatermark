@@ -77,6 +77,9 @@ def main() -> None:
     page.time_edit.setPlainText(
         "2026-12-08 10:00\n2026-12-08 10:01\n2026年12月8日 10:02"
     )
+    assert page.time_line_count_label.text() == "当前输入：3 行", (
+        page.time_line_count_label.text()
+    )
 
     result: dict = {}
 

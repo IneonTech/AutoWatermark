@@ -126,6 +126,22 @@ def main() -> None:
     for size in ((1600, 1200), (800, 600)):
         fixed_w, _ = rendering.card_target_size(loaded, folder, size)
         assert fixed_w == 300, (size, fixed_w)
+    # 自动缩放按图片面积：相同面积的 1200×1800 与 2400×900 水印宽度相同
+    area_template = models.Template(
+        name="area",
+        card_file="card.png",
+        scale_ratio=0.4,
+        auto_size=True,
+        reference_aspect=4.0 / 3.0,
+        fields=[],
+    )
+    base_w, _ = rendering.card_target_size(area_template, folder, (1200, 900))
+    tall_w, _ = rendering.card_target_size(area_template, folder, (1200, 1800))
+    wide_w, _ = rendering.card_target_size(area_template, folder, (2400, 900))
+    assert base_w == 480, base_w
+    assert tall_w == wide_w, (tall_w, wide_w)
+    assert tall_w > base_w, (tall_w, base_w)
+
     loaded.auto_size = True
     loaded.fixed_width = 0
 
@@ -168,6 +184,10 @@ def main() -> None:
         timeparse.format_time("2026.01.01.09.30", dot_fmt)
         == "2026年01月01日 09:30"
     )
+
+    # 点分隔的显示格式预设
+    assert "%Y.%m.%d" in models.TIME_FORMAT_PRESETS
+    assert timeparse.format_time("2026-12-01", "%Y.%m.%d") == "2026.12.01"
 
     # 只写月日时，年份默认为本机当前年份
     year = datetime.now().year

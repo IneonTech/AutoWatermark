@@ -174,7 +174,7 @@ class PhotoPreview(QWidget):
         nudge_bar.addStretch(1)
         self.auto_size_check = QCheckBox("按图片大小自动缩放水印")
         self.auto_size_check.setToolTip(
-            "勾选：水印宽度按每张图片宽度等比缩放；"
+            "勾选：以当前示例图片为基准，水印面积按图片面积等比缩放；"
             "取消：使用照片预览中当前水印的固定像素大小"
         )
         self.auto_size_check.toggled.connect(self._on_auto_size_toggled)
@@ -245,6 +245,13 @@ class PhotoPreview(QWidget):
             self._timer.stop()
             self._render()
 
+    def _current_aspect(self) -> float:
+        if self._original_size and self._original_size[1] > 0:
+            return self._original_size[0] / self._original_size[1]
+        if self._photo_size and self._photo_size[1] > 0:
+            return self._photo_size[0] / self._photo_size[1]
+        return 4.0 / 3.0
+
     def _effective_template(self, preview_width: int):
         """固定尺寸模式下，把输出分辨率宽度换算成预览缩略图宽度。"""
         if (
@@ -287,6 +294,13 @@ class PhotoPreview(QWidget):
             self.label.setText(f"无法打开照片：{exc}")
             return
         self._original_size = photo.size
+        if (
+            self.template is not None
+            and self.template.auto_size
+            and photo.height > 0
+        ):
+            # 当前选择的照片作为新的示例基准
+            self.template.reference_aspect = photo.width / photo.height
         photo.thumbnail((1200, 1200), Image.Resampling.LANCZOS)
         self._source = photo
         self._card_cache = None
@@ -297,6 +311,8 @@ class PhotoPreview(QWidget):
     def use_sample(self) -> None:
         self._source = None
         self._original_size = None
+        if self.template is not None and self.template.auto_size:
+            self.template.reference_aspect = 4.0 / 3.0
         self._card_cache = None
         self._card_cache_key = None
         self._source_name = "示例照片（自动生成）"
@@ -564,6 +580,7 @@ class PhotoPreview(QWidget):
 
         self._card_box = new_box
         if self.template.auto_size:
+            self.template.reference_aspect = self._current_aspect()
             self.template.scale_ratio = min(max(width / pw, 0.05), 1.0)
             self.scale_changed.emit(self.template.scale_ratio)
         else:
@@ -579,13 +596,26 @@ class PhotoPreview(QWidget):
     def _on_auto_size_toggled(self, checked: bool) -> None:
         if self.template is None:
             return
-        if not checked and self._card_box is not None:
-            factor = 1.0
-            if self._original_size and self._photo_size:
-                factor = self._original_size[0] / max(1, self._photo_size[0])
-            self.template.fixed_width = max(
-                40, int(round(self._card_box.width() * factor))
-            )
+        if self._card_box is not None and self._photo_size:
+            if checked:
+                # 以当前预览里调整好的大小/示例图片宽度作为自动缩放基准
+                self.template.scale_ratio = min(
+                    max(
+                        self._card_box.width() / max(1, self._photo_size[0]),
+                        0.05,
+                    ),
+                    1.0,
+                )
+                self.template.reference_aspect = self._current_aspect()
+            else:
+                factor = 1.0
+                if self._original_size:
+                    factor = self._original_size[0] / max(
+                        1, self._photo_size[0]
+                    )
+                self.template.fixed_width = max(
+                    40, int(round(self._card_box.width() * factor))
+                )
         self.template.auto_size = checked
         self.size_mode_changed.emit(checked)
         self.render_now()

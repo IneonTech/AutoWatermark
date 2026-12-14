@@ -52,7 +52,7 @@ class TemplateInfoDialog(QDialog):
         self.card_size_value = QLabel(card_size)
         self.scale_value = QLabel(f"{template.scale_ratio * 100:.1f}% × 图片宽")
         self.size_mode_value = QLabel(
-            "按图片大小自动缩放"
+            "按图片面积自动缩放"
             if template.auto_size
             else f"固定像素尺寸（{template.fixed_width} px）"
         )
